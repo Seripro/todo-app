@@ -44,25 +44,33 @@ app.get("/api/todos", async (c) => {
   }
 });
 
-app.post("/api/todos", zValidator("json", CreateTodoSchema), async (c) => {
-  try {
-    const { title } = await c.req.valid("json");
-    if (!title || !title.trim()) {
-      return c.json({ error: "Title is required" }, 400);
+app.post(
+  "/api/todos",
+  zValidator("json", CreateTodoSchema, (result, c) => {
+    if (!result.success) {
+      return c.json({ error: result.error.issues[0].message }, 400);
     }
+  }),
+  async (c) => {
+    try {
+      const { title } = await c.req.valid("json");
+      if (!title || !title.trim()) {
+        return c.json({ error: "Title is required" }, 400);
+      }
 
-    const newTodo = {
-      title: title.trim(),
-      completed: false,
-      createdAt: new Date().toISOString(),
-    };
+      const newTodo = {
+        title: title.trim(),
+        completed: false,
+        createdAt: new Date().toISOString(),
+      };
 
-    const docRef = await db.collection(TODOS_COLLECTION).add(newTodo);
-    return c.json({ id: docRef.id, ...newTodo }, 201);
-  } catch (error) {
-    return c.json({ error: "Failed to add todo" }, 500);
-  }
-});
+      const docRef = await db.collection(TODOS_COLLECTION).add(newTodo);
+      return c.json({ id: docRef.id, ...newTodo }, 201);
+    } catch (error) {
+      return c.json({ error: "Failed to add todo" }, 500);
+    }
+  },
+);
 
 app.delete("/api/todos/:id", zValidator("param", TodoIdSchema), async (c) => {
   try {
